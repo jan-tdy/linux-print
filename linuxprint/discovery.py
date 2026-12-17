@@ -23,6 +23,9 @@ SELF_HEALING_SCHEMES = {"dnssd", "usb"}
 # Schemes that pin a raw IP address and therefore need the healer's help.
 IP_PINNED_SCHEMES = {"ipp", "ipps", "socket", "lpd", "http", "https"}
 
+# Scheme defaults are used for reachability checks when CUPS omits the port.
+DEFAULT_PORTS = {"ipp": 631, "ipps": 631, "socket": 9100, "lpd": 515, "http": 80, "https": 443}
+
 
 @dataclass
 class DiscoveredPrinter:
@@ -88,9 +91,10 @@ def _ip_label_and_key(uri: str) -> tuple[str, str, str, int | None]:
     """
     parts = urlsplit(uri)
     host = parts.hostname or ""
-    port = parts.port
+    explicit_port = parts.port
+    port = explicit_port if explicit_port is not None else DEFAULT_PORTS.get(parts.scheme)
     path = parts.path or ""
-    label = f"{host}:{port}{path}" if port else f"{host}{path}"
+    label = f"{host}:{explicit_port}{path}" if explicit_port else f"{host}{path}"
     # Identity key deliberately excludes host so the healer can recognise the
     # "same" printer after its IP changes; it keys on scheme + resource path,
     # which for most printers (and for CUPS's own driverless queues) is
