@@ -38,3 +38,13 @@ def test_check_low_supplies_ignores_unknown_levels():
     watcher._check_low_supplies({"Office": [MarkerLevel(name="Black", level=-1)]})
 
     assert emitted == []
+
+
+def test_check_low_supplies_keeps_state_when_query_fails():
+    watcher, emitted = _watcher_with_recorder()
+
+    watcher._check_low_supplies({"Office": [MarkerLevel(name="Black", level=5)]})
+    watcher._check_low_supplies({"Office": None})
+    watcher._check_low_supplies({"Office": [MarkerLevel(name="Black", level=5)]})
+
+    assert emitted == ["Office: Black is low (5%)."]

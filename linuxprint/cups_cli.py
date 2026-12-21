@@ -375,7 +375,7 @@ def _run_ipptool(printer_uri: str, script: str, timeout: int = DEFAULT_TIMEOUT) 
     return ToolResult(proc.returncode == 0, proc.returncode, proc.stdout, proc.stderr)
 
 
-def get_marker_levels(name: str) -> list[MarkerLevel]:
+def get_marker_levels(name: str) -> list[MarkerLevel] | None:
     """
     Query a printer's current ink/toner supply levels.
 
@@ -383,12 +383,13 @@ def get_marker_levels(name: str) -> list[MarkerLevel]:
         name (str): The printer name.
 
     Returns:
-        list[MarkerLevel]: The printer's supplies, or an empty list if the
-        printer doesn't report any (or the query failed).
+        list[MarkerLevel] | None: The printer's supplies (an empty list if the
+        printer doesn't report any), or ``None`` if the query failed (error
+        or timeout), meaning the supply state is unknown.
     """
     result = _run_ipptool(f"ipp://localhost/printers/{name}", _MARKER_LEVELS_SCRIPT)
     if not result.ok:
-        return []
+        return None
     return parse_marker_attributes(result.stdout)
 
 
