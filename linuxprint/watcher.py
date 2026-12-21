@@ -97,13 +97,14 @@ class Watcher(QObject):
                 unreachable[name] = not healer.is_host_reachable(classified.host, classified.port or 631)
         self.unreachable_changed.emit(unreachable)
 
-        supplies: dict[str, list[cups_cli.MarkerLevel]] = {}
+        # None means the query failed (state unknown), as opposed to [] (no markers).
+        supplies: dict[str, list[cups_cli.MarkerLevel] | None] = {}
         for name in installed:
             try:
                 supplies[name] = cups_cli.get_marker_levels(name)
             except cups_cli.CupsToolMissing:
-                supplies[name] = []
-        self.supplies_updated.emit(supplies)
+                supplies[name] = None
+        self.supplies_updated.emit({name: markers or [] for name, markers in supplies.items()})
         self._check_low_supplies(supplies)
 
         if not self.settings.autoheal_enabled:
@@ -140,13 +141,19 @@ class Watcher(QObject):
         if succeeded:
             self.repairs_applied.emit(succeeded)
 
-    def _check_low_supplies(self, supplies: dict[str, list[cups_cli.MarkerLevel]]) -> None:
+    def _check_low_supplies(self, supplies: dict[str, list[cups_cli.MarkerLevel] | None]) -> None:
         """Emit :attr:`supplies_low` once per printer/marker that drops to or
         below :data:`cups_cli.LOW_SUPPLY_LEVEL`, and stop re-emitting it once
         the level recovers (so a refill doesn't keep the old notification
-        from firing again until it actually goes low a second time)."""
+        from firing again until it actually goes low a second time).
+
+        A printer whose query failed (``None``) keeps its previous notified
+        keys, so a transient failure doesn't cause a repeat notification."""
         current: set[tuple[str, str]] = set()
         for name, markers in supplies.items():
+            if markers is None:
+                current.update(k for k in self._low_supplies_notified if k[0] == name)
+                continue
             for marker in markers:
                 if not marker.low:
                     continue
