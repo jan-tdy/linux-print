@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterable
+
 from PyQt6.QtWidgets import (
     QCheckBox,
     QDialog,
@@ -152,11 +154,14 @@ class _RemoteCupsTab(QWidget):
 
 
 class AddPrinterDialog(QDialog):
-    def __init__(self, parent=None) -> None:
+    def __init__(
+        self, parent=None, *, queue_names: Callable[[], Iterable[str]] = tuple
+    ) -> None:
         """Initialize the add-printer dialog with discovery tabs and printer configuration fields."""
         super().__init__(parent)
         self.setWindowTitle("Add printer")
         self.resize(560, 480)
+        self._queue_names = queue_names
         self.selected_device: DiscoveredPrinter | None = None
 
         self.usb_tab = _DiscoveryTab({"usb"}, "USB printers connected and recognised by the system:")
@@ -207,19 +212,40 @@ class AddPrinterDialog(QDialog):
         self.selected_device = device
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(device is not None)
         if device is not None and not self.name_edit.text().strip():
-            self.name_edit.setText(discovery.suggest_queue_name(device.label))
+            self.name_edit.setText(
+                discovery.suggest_queue_name(device.label, self._queue_names())
+            )
 
     def accept(self) -> None:
         """
         Accept the dialog when a printer is selected and a queue name is provided.
         
         Displays a warning and leaves the dialog open when the queue name is empty.
+        Ask before replacing an existing queue and preserve its original spelling.
         """
         if self.selected_device is None:
             return
-        if not self.name_edit.text().strip():
+        name = self.queue_name()
+        if not name:
             QMessageBox.warning(self, "Missing name", "Enter a print queue name.")
             return
+        existing = next(
+            (n for n in self._queue_names() if n.casefold() == name.casefold()), None
+        )
+        if existing is not None:
+            buttons = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self,
+                "Replace existing printer?",
+                f"Queue '{existing}' already exists. Replace its device and settings?",
+                buttons.Yes | buttons.No,
+                buttons.No,
+            )
+            if answer != buttons.Yes:
+                self.name_edit.setFocus()
+                self.name_edit.selectAll()
+                return
+            self.name_edit.setText(existing)
         super().accept()
 
     # Convenience accessors used by the caller once accepted:

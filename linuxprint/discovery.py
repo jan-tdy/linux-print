@@ -10,6 +10,7 @@ exercised directly in tests with fixture strings instead of a live CUPS.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from urllib.parse import parse_qs, unquote, urlsplit
 
@@ -151,18 +152,25 @@ def discover_all() -> list[DiscoveredPrinter]:
 _SANITIZE_RE = re.compile(r"[^A-Za-z0-9_-]+")
 
 
-def suggest_queue_name(label: str) -> str:
+def suggest_queue_name(label: str, existing: Iterable[str] = ()) -> str:
     """
     Convert a human-readable printer label into a CUPS-compatible queue name.
     
     Parameters:
         label (str): Human-readable printer label.
+        existing: Queue names already in use, regardless of case.
     
     Returns:
-        str: Sanitized queue name, or ``"printer"`` when the label contains no usable characters.
+        str: Sanitized name (or ``"printer"``), suffixed with -2, -3, etc. if taken.
     """
-    name = _SANITIZE_RE.sub("-", label).strip("-")
-    return name or "printer"
+    base = _SANITIZE_RE.sub("-", label).strip("-") or "printer"
+    taken = {name.casefold() for name in existing}
+    candidate = base
+    suffix = 2
+    while candidate.casefold() in taken:
+        candidate = f"{base}-{suffix}"
+        suffix += 1
+    return candidate
 
 
 def list_remote_server_printers(server: str) -> list[DiscoveredPrinter]:

@@ -33,3 +33,9 @@ def test_classify_socket_scheme():
 def test_suggest_queue_name_sanitizes():
     assert suggest_queue_name("Brother HL-2270DW") == "Brother-HL-2270DW"
     assert suggest_queue_name("EPSON L3150 Series") == "EPSON-L3150-Series"
+
+
+def test_suggest_queue_name_skips_installed_names_case_insensitively():
+    installed = ["EPSON-L3150", "epson-l3150-2", "Epson-L3150-4"]
+    assert suggest_queue_name("Epson L3150", installed) == "Epson-L3150-3"
+    assert suggest_queue_name("!!!", ["Printer"]) == "printer-2"
