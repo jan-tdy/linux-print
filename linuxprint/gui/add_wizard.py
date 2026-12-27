@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 
 from PyQt6.QtWidgets import (
     QCheckBox,
@@ -154,9 +154,7 @@ class _RemoteCupsTab(QWidget):
 
 
 class AddPrinterDialog(QDialog):
-    def __init__(
-        self, parent=None, *, queue_names: Callable[[], Iterable[str]] = tuple
-    ) -> None:
+    def __init__(self, parent=None, *, queue_names: Iterable[str] = ()) -> None:
         """Initialize the add-printer dialog with discovery tabs and printer configuration fields."""
         super().__init__(parent)
         self.setWindowTitle("Add printer")
@@ -213,7 +211,7 @@ class AddPrinterDialog(QDialog):
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(device is not None)
         if device is not None and not self.name_edit.text().strip():
             self.name_edit.setText(
-                discovery.suggest_queue_name(device.label, self._queue_names())
+                discovery.suggest_queue_name(device.label, self._queue_names)
             )
 
     def accept(self) -> None:
@@ -229,9 +227,19 @@ class AddPrinterDialog(QDialog):
         if not name:
             QMessageBox.warning(self, "Missing name", "Enter a print queue name.")
             return
-        existing = next(
-            (n for n in self._queue_names() if n.casefold() == name.casefold()), None
-        )
+        try:
+            queues = cups_cli.list_queue_names()
+        except (cups_cli.CupsToolMissing, OSError, UnicodeError) as exc:
+            QMessageBox.warning(self, "Cannot check printers", str(exc))
+            return
+        if queues is None:
+            QMessageBox.warning(
+                self,
+                "Cannot check printers",
+                "Could not check existing queues. Check CUPS and try again.",
+            )
+            return
+        existing = next((n for n in queues if n.casefold() == name.casefold()), None)
         if existing is not None:
             buttons = QMessageBox.StandardButton
             answer = QMessageBox.question(

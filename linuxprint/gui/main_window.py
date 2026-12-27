@@ -429,8 +429,8 @@ class MainWindow(QMainWindow):
         
         If the operation fails, displays an error message and leaves printer state unchanged.
         """
-        # Read the watcher's latest queue names again when the dialog is accepted.
-        dialog = AddPrinterDialog(self, queue_names=lambda: self._installed)
+        # Use the cache for suggestions only. The dialog checks CUPS on acceptance.
+        dialog = AddPrinterDialog(self, queue_names=self._installed)
         if dialog.exec() != AddPrinterDialog.DialogCode.Accepted:
             return
         device = dialog.selected_device

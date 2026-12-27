@@ -150,6 +150,7 @@ def discover_all() -> list[DiscoveredPrinter]:
 
 
 _SANITIZE_RE = re.compile(r"[^A-Za-z0-9_-]+")
+_MAX_QUEUE_NAME = 127  # lpadmin limits names to 127 bytes. Suggestions are ASCII.
 
 
 def suggest_queue_name(label: str, existing: Iterable[str] = ()) -> str:
@@ -165,10 +166,11 @@ def suggest_queue_name(label: str, existing: Iterable[str] = ()) -> str:
     """
     base = _SANITIZE_RE.sub("-", label).strip("-") or "printer"
     taken = {name.casefold() for name in existing}
-    candidate = base
+    candidate = base[:_MAX_QUEUE_NAME]
     suffix = 2
     while candidate.casefold() in taken:
-        candidate = f"{base}-{suffix}"
+        ending = f"-{suffix}"
+        candidate = base[: _MAX_QUEUE_NAME - len(ending)] + ending
         suffix += 1
     return candidate
 

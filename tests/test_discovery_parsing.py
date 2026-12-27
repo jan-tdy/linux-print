@@ -39,3 +39,11 @@ def test_suggest_queue_name_skips_installed_names_case_insensitively():
     installed = ["EPSON-L3150", "epson-l3150-2", "Epson-L3150-4"]
     assert suggest_queue_name("Epson L3150", installed) == "Epson-L3150-3"
     assert suggest_queue_name("!!!", ["Printer"]) == "printer-2"
+
+
+def test_suggest_queue_name_reserves_room_for_suffix():
+    base = "A" * 127
+    assert suggest_queue_name(base + "B") == base
+    assert suggest_queue_name(base, [base]) == base[:125] + "-2"
+    taken = [base, *(base[:125] + f"-{i}" for i in range(2, 10))]
+    assert suggest_queue_name(base, taken) == base[:124] + "-10"
