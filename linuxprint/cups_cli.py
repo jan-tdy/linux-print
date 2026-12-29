@@ -130,7 +130,14 @@ def parse_lpstat_p(output: str) -> dict[str, Printer]:
         dict[str, Printer]: Printer records containing each printer's state and status reason.
     """
     printers: dict[str, Printer] = {}
+    awaiting_reason: Printer | None = None
     for line in output.splitlines():
+        # lpstat -p indents the stop reason, which can itself start with "printer ".
+        if awaiting_reason is not None and line.startswith(("\t", " ")):
+            awaiting_reason.state_reason = line.strip()
+            awaiting_reason = None
+            continue
+        awaiting_reason = None
         line = line.strip()
         if not line.startswith("printer "):
             continue
@@ -151,6 +158,8 @@ def parse_lpstat_p(output: str) -> dict[str, Printer]:
         if reason_match:
             reason = reason_match.group(1).strip()
         printers[name] = Printer(name=name, state=state, state_reason=reason)
+        if state == "stopped" and not reason:
+            awaiting_reason = printers[name]
     return printers
 
 
