@@ -429,7 +429,8 @@ class MainWindow(QMainWindow):
         
         If the operation fails, displays an error message and leaves printer state unchanged.
         """
-        dialog = AddPrinterDialog(self)
+        # Use the cache for suggestions only. The dialog checks CUPS on acceptance.
+        dialog = AddPrinterDialog(self, queue_names=self._installed)
         if dialog.exec() != AddPrinterDialog.DialogCode.Accepted:
             return
         device = dialog.selected_device

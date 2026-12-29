@@ -210,6 +210,25 @@ def parse_lpstat_v(output: str) -> dict[str, str]:
     return uris
 
 
+def list_queue_names() -> list[str] | None:
+    """Read current queue names, returning None if the lookup failed."""
+    result = run(["lpstat", "-p"])
+    if not result.ok:
+        # CUPS also exits 1 when adding the very first printer is possible.
+        if (
+            result.returncode == 1
+            and not result.stdout.strip()
+            and result.stderr.strip() == "lpstat: No destinations added."
+        ):
+            return []
+        return None
+    # Names are independent of the printer state (including held jobs).
+    names = re.findall(r"^printer[ \t]+(\S+)", result.stdout, re.MULTILINE)
+    if result.stdout.strip() and not names:
+        return None
+    return names
+
+
 def list_printers() -> dict[str, Printer]:
     """
     List configured printers with their default status, job acceptance state, and device URI.
