@@ -30,6 +30,37 @@ def test_parse_lpstat_p_idle_and_stopped():
     assert printers["Office_Copier"].state == "printing"
 
 
+def test_parse_lpstat_p_reads_indented_stop_reasons():
+    output = (
+        "printer HP disabled since Sat 26 Dec 2026 10:00:00 -\n"
+        "\tOut of paper\n"
+        "printer Brother disabled since Sat 26 Dec 2026 10:01:00 -\n"
+        "\treason unknown\n"
+        "printer Office disabled since Sat 26 Dec 2026 10:02:00 -\n"
+        "\tprinter backend is idle\n"
+    )
+    printers = parse_lpstat_p(output)
+    assert printers["HP"].state == "stopped"
+    assert printers["HP"].state_reason == "Out of paper"
+    assert printers["Brother"].state_reason == "reason unknown"
+    assert printers["Office"].state_reason == "printer backend is idle"
+    assert "backend" not in printers
+
+
+def test_parse_lpstat_p_keeps_reasons_with_their_printer():
+    output = (
+        "printer HP disabled since Sat 26 Dec 2026 10:00:00 -\n"
+        "printer Office is idle.  enabled since Sat 26 Dec 2026 10:01:00\n"
+        "\tSome other detail\n"
+        "printer Brother is stopped. reason: Paused.\n"
+        "\tAnother detail\n"
+    )
+    printers = parse_lpstat_p(output)
+    assert printers["HP"].state_reason == ""
+    assert printers["Office"].state_reason == ""
+    assert printers["Brother"].state_reason == "Paused"
+
+
 def test_parse_lpstat_d_with_default():
     assert parse_lpstat_d("system default destination: HP_LaserJet\n") == "HP_LaserJet"
 
