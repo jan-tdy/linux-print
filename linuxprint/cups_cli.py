@@ -333,7 +333,10 @@ class MarkerLevel:
 
     @property
     def low(self) -> bool:
-        """Whether this supply is at or below :data:`LOW_SUPPLY_LEVEL`."""
+        """Whether a consumable is at or below :data:`LOW_SUPPLY_LEVEL`."""
+        # Waste containers report how full they are, so low levels are normal.
+        if self.marker_type.lower().startswith("waste"):
+            return False
         return 0 <= self.level <= LOW_SUPPLY_LEVEL
 
 

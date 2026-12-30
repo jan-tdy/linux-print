@@ -252,6 +252,16 @@ def test_parse_marker_attributes_pairs_values_by_position():
     assert markers[1].low
 
 
+def test_low_supplies_exclude_waste_containers():
+    markers = parse_marker_attributes(
+        "marker-names (1setOf name(MAX)) = Black,Waste Toner,Maintenance Box,Cyan\n"
+        "marker-levels (1setOf integer) = 80,0,10,10\n"
+        "marker-types (1setOf keyword) = toner,waste-toner,waste-ink,ink-cartridge\n"
+    )
+    assert [marker.level for marker in markers] == [80, 0, 10, 10]
+    assert [marker.name for marker in markers if marker.low] == ["Cyan"]
+
+
 def test_parse_marker_attributes_handles_missing_levels():
     output = "    marker-names (1setOf name(MAX)) = Black\n"
     markers = parse_marker_attributes(output)
